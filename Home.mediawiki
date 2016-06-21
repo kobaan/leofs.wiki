@@ -1,0 +1,216 @@
+=== LeoFS ===
+LeoFS einrichten als distributed Filesystem für Mesos, unter Ubuntu Trusty.
+
+==== Prebuild packages ====
+http://leo-project.net/leofs/download.html
+
+<pre>
+dpkg -i leofs_1.2.22-1_ubuntu-14.04_amd64.deb
+apt-get install nfs-common
+service rpcbind start
+</pre>
+==== Config ====
+
+leo_manager_0/etc/leo_manager.conf
+<pre>
+manager.partner = manager_1@10.1.1.144
+console.port.cui  = 10010
+console.port.json = 10020
+console.acceptors.cui = 3
+console.acceptors.json = 16
+console.histories.num_of_display = 200
+system.dc_id = dc_1
+system.cluster_id = leofs_1
+consistency.num_of_replicas = 2
+consistency.write = 1
+consistency.read = 1
+consistency.delete = 1
+consistency.rack_aware_replicas = 0
+mnesia.dir = ./work/mnesia/10.1.1.147
+mnesia.dump_log_write_threshold = 50000
+mnesia.dc_dump_limit = 40
+rpc.server.acceptors = 16
+rpc.server.listen_port = 13075
+rpc.server.listen_timeout = 5000
+rpc.client.connection_pool_size = 16
+rpc.client.connection_buffer_size = 16
+nodename = manager_0@10.1.1.147
+distributed_cookie = 401321b4
+erlang.kernel_poll = true
+erlang.asyc_threads = 32
+erlang.max_ports = 64000
+erlang.crash_dump = ./log/erl_crash.dump
+erlang.max_ets_tables = 256000
+erlang.smp = enable
+process_limit = 1048576
+</pre>
+
+leo_manager_1/etc/leo_manager.conf
+<pre>
+manager.partner = manager_0@10.1.1.147
+console.port.cui  = 10011
+console.port.json = 10021
+console.acceptors.cui = 3
+console.acceptors.json = 16
+console.histories.num_of_display = 200
+mnesia.dir = ./work/mnesia/10.1.1.144
+mnesia.dump_log_write_threshold = 50000
+mnesia.dc_dump_limit = 40
+snmp_agent = ./snmp/snmpa_manager_1/LEO-MANAGER
+rpc.server.acceptors = 16
+rpc.server.listen_port = 13076
+rpc.server.listen_timeout = 5000
+rpc.client.connection_pool_size = 16
+rpc.client.connection_buffer_size = 16
+nodename = manager_1@10.1.1.144
+distributed_cookie = 401321b4
+erlang.kernel_poll = true
+erlang.asyc_threads = 32
+erlang.max_ports = 64000
+erlang.crash_dump = ./log/erl_crash.dump
+erlang.max_ets_tables = 256000
+erlang.smp = enable
+process_limit = 1048576
+</pre>
+
+leo_storage/etc/leo_storage.conf (only change nodename like storage_0@10.1.1.147)
+<pre>
+managers = [manager_0@10.1.1.147, manager_1@10.1.1.144]
+obj_containers.path = [./avs]
+obj_containers.num_of_containers = [8]
+watchdog.common.loosen_control_at_safe_count = 1
+watchdog.rex.is_enabled = true
+watchdog.rex.interval = 10
+watchdog.rex.threshold_mem_capacity = 33554432
+watchdog.cpu.is_enabled = false
+watchdog.cpu.raised_error_times = 5
+watchdog.cpu.interval = 10
+watchdog.cpu.threshold_cpu_load_avg = 5.0
+watchdog.cpu.threshold_cpu_util = 100
+watchdog.disk.is_enabled = false
+watchdog.disk.raised_error_times = 5
+watchdog.disk.interval = 10
+watchdog.disk.threshold_disk_use = 85
+watchdog.disk.threshold_disk_util = 90
+watchdog.disk.threshold_disk_rkb = 98304
+watchdog.disk.threshold_disk_wkb = 98304
+watchdog.cluster.is_enabled = false
+watchdog.cluster.interval = 10
+watchdog.error.is_enabled = false
+watchdog.error.interval = 60
+watchdog.error.threshold_count = 100
+autonomic_op.compaction.is_enabled = false
+autonomic_op.compaction.parallel_procs = 1
+autonomic_op.compaction.interval = 3600
+autonomic_op.compaction.warn_active_size_ratio = 70
+autonomic_op.compaction.threshold_active_size_ratio = 60
+compaction.limit_num_of_compaction_procs = 4
+compaction.waiting_time_regular = 500
+compaction.waiting_time_max = 3000
+compaction.batch_procs_regular = 1000
+compaction.batch_procs_max = 1500
+mq.backend_db = leveldb
+mq.num_of_mq_procs = 8
+mq.num_of_batch_process_max = 3000
+mq.num_of_batch_process_regular = 1600
+mq.interval_between_batch_procs_max = 3000
+mq.interval_between_batch_procs_regular = 500
+replication.recovery.size_of_stacked_objs = 5242880
+replication.recovery.stacking_timeout = 1
+mdc_replication.size_of_stacked_objs = 33554432
+mdc_replication.stacking_timeout = 30
+mdc_replication.req_timeout = 30000
+mdc_replication.stacking_procs = 1
+log.log_level = 1
+log.is_enable_diagnosis_log = true
+leo_ordning_reda.send_after_interval = 0
+mnesia.dump_log_write_threshold = 50000
+mnesia.dc_dump_limit = 40
+nodename = storage_0@1.1.1.147
+distributed_cookie = 401321b4
+erlang.kernel_poll = true
+erlang.async_threads = 32
+erlang.max_ports = 64000
+erlang.crash_dump = ./log/erl_crash.dump
+erlang.max_ets_tables = 256000
+erlang.smp = enable
+erlang.schedulers.compaction_of_load = true
+erlang.schedulers.utilization_balancing = false
+erlang.distribution_buffer_size = 32768
+erlang.fullsweep_after = 0
+erlang.secio = false
+process_limit = 1048576
+</pre>
+
+
+leo_gateway/etc/leo_gateway.conf (only change nodename like gateway_0@10.1.1.147) / Configured for NFS instead of S3 (if both needed start another gateway with s3)
+
+large_object.chunked_obj_len je nach s3(542880) oder nfs(104576) setzen !
+
+<pre>
+managers = [manager_0@10.1.1.147, manager_1@10.1.1.144]
+protocol = nfs 
+http.port = 58080
+http.num_of_acceptors = 128
+http.max_keepalive = 4096
+bucket_prop_sync_interval = 300
+nfs.mountd.port = 22050
+nfs.mountd.acceptors = 128
+nfs.nfsd.port = 2049
+nfs.nfsd.acceptors = 128
+large_object.max_chunked_objs = 1000
+large_object.chunked_obj_len = 1048576
+large_object.threshold_of_chunk_len = 5767168
+large_object.reading_chunked_obj_len = 5242880
+cache.cache_ram_capacity = 268435456
+cache.cache_disc_capacity = 0
+cache.cache_expire = 300
+cache.cache_max_content_len = 1048576
+watchdog.common.loosen_control_at_safe_count = 1
+watchdog.rex.threshold_mem_capacity = 33554432
+nodename = gateway_0@1.1.1.147
+distributed_cookie = 401321b4
+erlang.kernel_poll = true
+erlang.asyc_threads = 32
+erlang.max_ports = 64000
+erlang.crash_dump = ./log/erl_crash.dump
+erlang.max_ets_tables = 256000
+erlang.smp = enable
+erlang.schedulers.compaction_of_load = true
+erlang.schedulers.utilization_balancing = false
+erlang.distribution_buffer_size = 32768
+erlang.fullsweep_after = 0
+erlang.secio = false
+process_limit = 1048576
+</pre>
+
+==== Start Order ====
+<pre>
+Order	Command/Script	Description
+1	$ bin/leofs_manager start	Start LeoFS Manager’s master
+2	$ bin/leofs_manager start	Start LeoFS Manager’s slave
+3	$ bin/leofs_storage start	Start LeoFS Storage
+4	$ leofs-adm         start	Start LeoFS storage cluster
+5	$ leofs-adm         status	Confirm state of the every LeoFS Storage
+6	$ bin/leofs_gateway start	Start LeoFS Gateway
+7	$ leofs-adm         status	Confirm state of the every node - LeoFS Storage and Gateway
+</pre>
+
+==== Create Endpoint / User ====
+<pre>
+leofs-adm add-endpoint <hostname>
+leofs-adm create-user <username>
+</pre>
+
+==== NFS Setup ====
+<pre>
+leofs-adm add-bucket test 05236
+leofs-adm get-buckets
+mkdir /mnt/leofs
+mount -t nfs -o nolock 127.0.0.1:/test /mnt/leofs
+echo "hello world" > /mnt/leofs/newfile
+leofs-adm whereis test/newfile
+</pre>
+
+=== RESULT ===
+iozone bails out with tons of errors when testing a leofs nfs share, so forget about this idea, at least for this revision 1.2 of leofs.
